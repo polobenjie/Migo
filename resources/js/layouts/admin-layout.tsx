@@ -15,6 +15,7 @@ import {
     Map,
     Menu,
     MessageSquareWarning,
+    ScrollText,
     Settings,
     UserCog,
     UserRound,
@@ -114,6 +115,12 @@ const nav: { label: string; href: string; icon: LucideIcon; area: string }[] = [
         href: '/admin/staff',
         icon: UserCog,
         area: 'staff',
+    },
+    {
+        label: 'Activity Logs',
+        href: '/admin/logs',
+        icon: ScrollText,
+        area: 'logs',
     },
     {
         label: 'Admin Settings',

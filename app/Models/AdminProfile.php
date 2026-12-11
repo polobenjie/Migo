@@ -40,8 +40,8 @@ class AdminProfile extends Model
      *  - staff:          creating and suspending Operations Admin / Support Staff accounts (Administrator only)
      */
     private const AREAS = [
-        self::ROLE_SUPER_ADMIN => ['dashboard', 'riders', 'subscriptions', 'subscriptions_verify', 'subscriptions_manage', 'bookings', 'passengers', 'passengers_manage', 'support', 'reports', 'notifications', 'weather', 'settings', 'staff'],
-        self::ROLE_ADMIN => ['dashboard', 'riders', 'subscriptions', 'subscriptions_verify', 'subscriptions_manage', 'bookings', 'passengers', 'passengers_manage', 'support', 'reports', 'notifications', 'weather', 'settings'],
+        self::ROLE_SUPER_ADMIN => ['dashboard', 'riders', 'subscriptions', 'subscriptions_verify', 'subscriptions_manage', 'bookings', 'passengers', 'passengers_manage', 'support', 'reports', 'notifications', 'weather', 'settings', 'staff', 'logs'],
+        self::ROLE_ADMIN => ['dashboard', 'riders', 'subscriptions', 'subscriptions_verify', 'subscriptions_manage', 'bookings', 'passengers', 'passengers_manage', 'support', 'reports', 'notifications', 'weather', 'settings', 'logs'],
         self::ROLE_OPERATIONS => ['dashboard', 'riders', 'subscriptions', 'subscriptions_verify', 'bookings', 'notifications', 'weather'],
         self::ROLE_SUPPORT => ['support_dashboard', 'support', 'passengers', 'subscriptions'],
     ];

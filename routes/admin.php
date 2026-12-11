@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\Admin\AdminDashboardController;
+use App\Http\Controllers\Admin\AuditLogController;
 use App\Http\Controllers\Admin\ComplaintManagementController;
 use App\Http\Controllers\Admin\DispatchMonitorController;
 use App\Http\Controllers\Admin\DispatchSettingsController;
@@ -107,6 +108,11 @@ Route::middleware(['auth', EnsureActiveAdmin::class])->prefix('admin')->group(fu
         Route::post('{staff}/reactivate', [StaffAccountController::class, 'reactivate'])->middleware('throttle:route-20')->name('reactivate');
         Route::post('{staff}/invite', [StaffAccountController::class, 'invite'])->middleware('throttle:route-10')->name('invite');
     });
+
+    // Activity Logs: read-only view of audit_logs (Administrator only, the "logs" area).
+    Route::get('logs', [AuditLogController::class, 'index'])
+        ->middleware(['admin.area:logs', 'throttle:route-60'])
+        ->name('admin.logs');
 
     // Admin Settings = dispatch settings (Administrator only; only a super administrator can change them).
     Route::get('settings', [DispatchSettingsController::class, 'edit'])->middleware('admin.area:settings')->name('admin.settings');

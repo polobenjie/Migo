@@ -61,18 +61,22 @@ class StaffAccountController extends Controller
     {
         $data = $request->validated();
 
-        DB::transaction(function () use ($data) {
+        $created = null;
+
+        DB::transaction(function () use ($data, $request, &$created) {
             // The password is random and never shown: the staff member sets their own from the emailed link.
             $user = new User(['name' => $data['full_name'], 'email' => $data['email'], 'password' => Str::random(40)]);
             $user->forceFill(['role' => AccountRole::Admin->value])->save();
 
-            AdminProfile::create([
+            $created = AdminProfile::create([
                 'user_id' => $user->id,
                 'full_name' => $data['full_name'],
                 'email' => $data['email'],
                 'role' => $data['role'],
                 'status' => 'active',
             ]);
+
+            $this->log($request, 'staff.created', "Created {$created->roleLabel()} account for {$created->full_name} ({$created->email})", $created);
         });
 
         if ($this->sendSetupLink($data['email'])) {
@@ -86,6 +90,7 @@ class StaffAccountController extends Controller
     {
         $this->managed($staff);
         $staff->update(['status' => 'suspended']);
+        $this->log($request, 'staff.suspended', "Suspended {$staff->full_name} ({$staff->roleLabel()})", $staff);
 
         return back()->with('status', "{$staff->full_name} was suspended and can no longer sign in.");
     }
@@ -94,6 +99,7 @@ class StaffAccountController extends Controller
     {
         $this->managed($staff);
         $staff->update(['status' => 'active']);
+        $this->log($request, 'staff.reactivated', "Reactivated {$staff->full_name} ({$staff->roleLabel()})", $staff);
 
         return back()->with('status', "{$staff->full_name} can sign in again.");
     }
@@ -102,9 +108,26 @@ class StaffAccountController extends Controller
     {
         $this->managed($staff);
 
-        return $this->sendSetupLink($staff->email)
+        $sent = $this->sendSetupLink($staff->email);
+        $this->log($request, 'staff.setup_email_'.($sent ? 'sent' : 'failed'), ($sent ? 'Sent' : 'Could not send')." setup email to {$staff->email}", $staff);
+
+        return $sent
             ? back()->with('status', "Setup email sent to {$staff->email}.")
             : back()->with('warning', 'The setup email could not be sent right now. Wait a minute and try again.');
+    }
+
+    /** Writes the action to audit_logs (shown on Admin > Activity Logs). */
+    private function log(Request $request, string $action, string $description, AdminProfile $staff): void
+    {
+        DB::table('audit_logs')->insert([
+            'id' => (string) Str::uuid(),
+            'admin_id' => $request->user()->adminProfile?->id,
+            'action' => $action,
+            'description' => $description,
+            'subject_type' => 'staff',
+            'subject_id' => $staff->id,
+            'created_at' => now(),
+        ]);
     }
 
     /** Only Operations Admin and Support Staff accounts can be managed from this page. */
