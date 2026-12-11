@@ -5,6 +5,7 @@ import {
     BadgeCheck,
     Bike,
     CalendarClock,
+    CalendarDays,
     Car,
     Check,
     Hash,
@@ -68,6 +69,7 @@ type BikerForm = {
     full_name: string;
     email: string;
     phone: string;
+    birthdate: string;
     address: string;
     license_number: string;
     license_expiry: string;
@@ -89,6 +91,7 @@ const STEP_ONE: (keyof BikerForm)[] = [
     'vehicle_type',
     'full_name',
     'phone',
+    'birthdate',
     'email',
     'address',
 ];
@@ -110,6 +113,38 @@ function fullNameError(raw: string): string | null {
         : null;
 }
 
+/** Whole years between a YYYY-MM-DD birthdate and today (read as plain numbers, so no time-zone shift). Null if invalid. */
+function ageFromBirthdate(value: string): number | null {
+    const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(value);
+    if (!m) return null;
+    const [y, mo, d] = [Number(m[1]), Number(m[2]), Number(m[3])];
+    const date = new Date(y, mo - 1, d);
+    if (
+        date.getFullYear() !== y ||
+        date.getMonth() !== mo - 1 ||
+        date.getDate() !== d
+    )
+        return null;
+    const now = new Date();
+    let age = now.getFullYear() - y;
+    if (
+        now.getMonth() + 1 < mo ||
+        (now.getMonth() + 1 === mo && now.getDate() < d)
+    )
+        age -= 1;
+    return age;
+}
+
+const MIN_AGE = 18;
+
+function birthdateError(value: string): string | null {
+    if (!value) return 'Birthdate is required.';
+    const age = ageFromBirthdate(value);
+    if (age === null || age < 0 || age > 100) return 'Enter a valid birthdate.';
+    if (age < MIN_AGE) return 'You must be at least 18 years old to ride with Migo.';
+    return null;
+}
+
 function validateStepOne(d: BikerForm, emailVerified: boolean): Errs {
     const e: Errs = {};
     if (!d.vehicle_type)
@@ -119,6 +154,8 @@ function validateStepOne(d: BikerForm, emailVerified: boolean): Errs {
     if (nameError) e.full_name = nameError;
     if (!d.phone) e.phone = 'Contact number is required.';
     else if (!PHONE_RE.test(d.phone)) e.phone = PHONE_ERROR;
+    const dobError = birthdateError(d.birthdate);
+    if (dobError) e.birthdate = dobError;
     if (!d.email.trim()) e.email = 'Email address is required.';
     else if (!EMAIL_RE.test(d.email.trim()))
         e.email = 'Enter a valid email address.';
@@ -186,6 +223,7 @@ export default function RegisterBiker() {
         full_name: '',
         email: '',
         phone: '',
+        birthdate: '',
         address: '',
         license_number: '',
         license_expiry: '',
@@ -225,6 +263,9 @@ export default function RegisterBiker() {
         };
     const car = form.data.vehicle_type === 'four_wheel';
     const off = form.processing;
+    // Age fills in by itself from the birthdate; it is never typed and never sent (the server calculates it).
+    const liveAge = ageFromBirthdate(form.data.birthdate);
+    const ageText = liveAge !== null && liveAge >= 0 ? `${liveAge} years old` : '';
 
     function goTo(next: 1 | 2) {
         setStep(next);
@@ -419,6 +460,29 @@ export default function RegisterBiker() {
                                     onChange={set('phone')}
                                     error={err('phone')}
                                     disabled={off}
+                                />
+                            </div>
+                            <div className="grid grid-cols-1 gap-5 sm:grid-cols-2">
+                                <IconField
+                                    id="birthdate"
+                                    label="Birthdate"
+                                    icon={CalendarDays}
+                                    type="date"
+                                    value={form.data.birthdate}
+                                    onChange={set('birthdate')}
+                                    error={err('birthdate')}
+                                    autoComplete="bday"
+                                    hint="You must be at least 18 years old."
+                                    disabled={off}
+                                />
+                                <IconField
+                                    id="age"
+                                    label="Age"
+                                    icon={UserRound}
+                                    value={ageText}
+                                    onChange={() => {}}
+                                    placeholder="Fills in from your birthdate"
+                                    disabled
                                 />
                             </div>
                             <IconField

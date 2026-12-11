@@ -15,7 +15,6 @@ use App\Services\Dispatch\TripService;
 use App\Support\BikerShellData;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Facades\DB;
 use Inertia\Inertia;
 use Inertia\Response;
 
@@ -62,9 +61,9 @@ class RiderDispatchController extends Controller
         $active = Booking::with('passenger:id,full_name,phone')
             ->where('rider_id', $rider->id)->whereIn('booking_status', ['rider_assigned', 'rider_arrived', 'in_progress'])->first();
 
-        $toRate = Booking::with('passenger:id,full_name')->where('rider_id', $rider->id)->where('booking_status', 'completed')
-            ->where('completed_at', '>=', now()->subHours(2))
-            ->whereNotExists(fn ($q) => $q->select(DB::raw(1))->from('booking_ratings')->whereColumn('booking_ratings.booking_id', 'bookings.id')->where('rater_type', 'rider'))
+        // Fare reminder for the trip that just ended (the rider collects the fare). Riders do not rate passengers; only passengers rate riders.
+        $completedTrip = Booking::with('passenger:id,full_name')->where('rider_id', $rider->id)->where('booking_status', 'completed')
+            ->where('completed_at', '>=', now()->subMinutes(10))
             ->latest('completed_at')->first();
 
         $today = Booking::where('rider_id', $rider->id)->where('booking_status', 'completed')
@@ -73,7 +72,7 @@ class RiderDispatchController extends Controller
         return response()->json([
             'today' => ['trips' => (clone $today)->count(), 'earnings' => (float) (clone $today)->sum('final_fare')],
             'location' => $loc ? ['lat' => $loc->latitude, 'lng' => $loc->longitude] : null,
-            'to_rate' => $toRate ? ['id' => $toRate->id, 'passenger_name' => $toRate->passenger?->full_name, 'final_fare' => $toRate->final_fare] : null,
+            'completed_trip' => $completedTrip ? ['id' => $completedTrip->id, 'passenger_name' => $completedTrip->passenger?->full_name, 'final_fare' => $completedTrip->final_fare] : null,
             'availability' => ['status' => $avail?->availability_status?->value ?? 'offline', 'is_online' => (bool) $avail?->is_online],
             'location_age' => $loc ? max(0, now()->timestamp - $loc->last_location_update->timestamp) : null,
             'offers' => $offers,
@@ -180,13 +179,6 @@ class RiderDispatchController extends Controller
     public function complete(Request $request, string $booking, TripService $trips): JsonResponse
     {
         return $this->reply($trips->complete($booking, $request->user()->rider), 409);
-    }
-
-    public function rate(Request $request, string $booking, TripService $trips): JsonResponse
-    {
-        $d = $request->validate(['rating' => ['required', 'integer', 'between:1,5'], 'comment' => ['nullable', 'string', 'max:500']]);
-
-        return $this->reply($trips->rateByRider($booking, $request->user()->rider, $request->user()->id, (int) $d['rating'], $d['comment'] ?? null), 409);
     }
 
     /** @param array{ok: bool, code: string, message: string} $result */

@@ -65,6 +65,8 @@ type Stats = {
     total_earnings: number;
     rating: number | null;
     rating_count: number;
+    /** The average is hidden until this many passengers have rated. */
+    rating_min: number;
     week: {
         trips: number;
         earnings: number;
@@ -942,9 +944,11 @@ export default function BikerDashboard({
                                         : '—'
                                 }
                                 sub={
-                                    stats.rating_count > 0
-                                        ? `${stats.rating_count} passenger ${stats.rating_count === 1 ? 'rating' : 'ratings'}`
-                                        : 'No ratings yet'
+                                    stats.rating != null
+                                        ? `${stats.rating_count} passenger ratings`
+                                        : stats.rating_count > 0
+                                          ? `Average shows after ${stats.rating_min} ratings`
+                                          : 'No ratings yet'
                                 }
                             />
                             <StatTile

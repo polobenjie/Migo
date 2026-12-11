@@ -28,7 +28,7 @@ class Rider extends Model
     public const ACCOUNT_STATUSES = ['active', 'inactive', 'suspended'];
 
     protected $fillable = [
-        'user_id', 'full_name', 'email', 'phone', 'address', 'profile_picture', 'avatar_path',
+        'user_id', 'full_name', 'email', 'phone', 'birthdate', 'address', 'profile_picture', 'avatar_path',
         'license_number', 'license_expiry', 'motorcycle_plate_number', 'vehicle_type', 'application_status',
         'account_status', 'rejection_reason', 'suspension_reason', 'reviewed_at', 'reviewed_by',
         'license_document', 'registration_document', 'official_receipt', 'nbi_clearance',
@@ -37,7 +37,7 @@ class Rider extends Model
     protected function casts(): array
     {
         return [
-            'license_expiry' => 'date', 'reviewed_at' => 'datetime', 'vehicle_type' => VehicleType::class,
+            'license_expiry' => 'date', 'birthdate' => 'date', 'reviewed_at' => 'datetime', 'vehicle_type' => VehicleType::class,
             'accredited_at' => 'datetime', 'revoked_at' => 'datetime',
         ];
     }
@@ -51,6 +51,12 @@ class Rider extends Model
     public function displayPhotoPath(): ?string
     {
         return $this->avatar_path ?: $this->profile_picture;
+    }
+
+    /** Age in whole years, calculated from the birthdate (null for riders registered before birthdate was collected). */
+    public function getAgeAttribute(): ?int
+    {
+        return $this->birthdate?->age;
     }
 
     public function isApproved(): bool

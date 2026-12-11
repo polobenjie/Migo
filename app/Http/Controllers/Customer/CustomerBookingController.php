@@ -92,7 +92,7 @@ class CustomerBookingController extends Controller
      * Fare quote for the booking page (public, nothing is saved). The same DispatchService rules are applied again
      * when the booking is stored, so the price shown here is the price saved on the booking.
      */
-    public function quote(Request $request): JsonResponse
+    public function quote(Request $request, RouteService $routes): JsonResponse
     {
         $d = $request->validate([
             'service_type' => ['nullable', Rule::enum(ServiceType::class)],
@@ -104,6 +104,11 @@ class CustomerBookingController extends Controller
 
         if (abs($d['pickup_lat'] - $d['destination_lat']) < 0.00005 && abs($d['pickup_lng'] - $d['destination_lng']) < 0.00005) {
             return response()->json(['message' => 'Pickup and destination must be different places.'], 422);
+        }
+
+        // No fare for a trip a vehicle cannot drive (another island, the sea). null = could not be checked, so the quote still works.
+        if ($routes->reachable(['lat' => (float) $d['pickup_lat'], 'lng' => (float) $d['pickup_lng']], ['lat' => (float) $d['destination_lat'], 'lng' => (float) $d['destination_lng']]) === false) {
+            return response()->json(['message' => DispatchService::UNREACHABLE_MESSAGE], 422);
         }
 
         return response()->json(DispatchService::quote((float) $d['pickup_lat'], (float) $d['pickup_lng'], (float) $d['destination_lat'], (float) $d['destination_lng'], ServiceType::fromInput($d['service_type'] ?? null)));
@@ -135,10 +140,47 @@ class CustomerBookingController extends Controller
         try {
             $booking = $dispatch->createBooking($passenger, $request->user(), $request->validated());
         } catch (DispatchException $e) {
-            return back()->withErrors(['pickup_location' => $e->getMessage()]);
+            return back()->withErrors([$e->codeName === 'unreachable' ? 'destination' : 'pickup_location' => $e->getMessage()]);
         }
 
         return to_route('customer.ride', $booking->id);
+    }
+
+    /**
+     * Receipt of a completed trip (only the passenger who made the booking can open it). Shows what was recorded:
+     * the final fare is the amount saved when the trip ended, so it always matches what the rider collected.
+     */
+    public function receipt(Request $request, string $booking): Response
+    {
+        $b = $this->own($request, $booking);
+        abort_unless($b->booking_status === 'completed', 404);
+        $b->load('rider:id,full_name,motorcycle_plate_number', 'passenger:id,full_name');
+
+        $tz = 'Asia/Manila';
+        $fmt = fn ($d) => $d?->copy()->setTimezone($tz)->format('M j, Y · g:i A');
+        $minutes = $b->started_at && $b->completed_at ? max(1, (int) round(($b->completed_at->timestamp - $b->started_at->timestamp) / 60)) : null;
+        $service = $b->service();
+
+        return Inertia::render('customer/customer-receipt', ['receipt' => [
+            'id' => $b->id,
+            'reference' => $b->booking_reference ?: strtoupper(substr($b->id, 0, 8)),
+            'service' => $service->label(),
+            'is_delivery' => $service->isDelivery(),
+            'passenger_name' => $b->passenger?->full_name,
+            'passenger_count' => $service->isDelivery() ? null : $b->passenger_count,
+            'recipient_name' => $service->isDelivery() ? $b->recipient_name : null,
+            'item_description' => $service->isDelivery() ? $b->item_description : null,
+            'rider_name' => $b->rider?->full_name,
+            'plate' => $b->rider?->motorcycle_plate_number,
+            'pickup' => $b->pickup_location,
+            'destination' => $b->destination,
+            'requested_at' => $fmt($b->requested_at ?? $b->created_at),
+            'completed_at' => $fmt($b->completed_at),
+            'distance_km' => $b->estimated_distance,
+            'minutes' => $minutes,
+            'total' => $b->final_fare ?? $b->estimated_fare,
+            'printed_at' => $fmt(now()),
+        ]]);
     }
 
     /** The ride status page. The page itself polls live(). */

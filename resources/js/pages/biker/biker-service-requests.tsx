@@ -5,7 +5,6 @@ import {
     ClipboardList,
     Flag,
     MapPin,
-    Star,
     User,
 } from 'lucide-react';
 import BikerShell from '@/components/biker/biker-shell';
@@ -20,7 +19,6 @@ type Trip = {
     distance: number | null;
     fare: number | null;
     passenger: string | null;
-    rating: number | null;
     date: string | null;
 };
 type Paged = {
@@ -257,18 +255,6 @@ export default function BikerServiceRequests({
                                                     />
                                                     Report passenger
                                                 </Link>
-                                            )}
-                                            {t.rating != null && (
-                                                <span
-                                                    className="inline-flex items-center gap-1 text-xs font-semibold text-m-amber"
-                                                    aria-label={`Rated ${t.rating} out of 5`}
-                                                >
-                                                    <Star
-                                                        className="size-3.5 fill-[#F59E0B] text-[#F59E0B]"
-                                                        aria-hidden
-                                                    />
-                                                    {t.rating}/5
-                                                </span>
                                             )}
                                         </div>
                                     </li>

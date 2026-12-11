@@ -8,7 +8,6 @@ use App\Http\Controllers\Biker\BikerProfileController;
 use App\Http\Controllers\Biker\BikerServiceRequestController;
 use App\Http\Controllers\Biker\BikerSubscriptionController;
 use App\Http\Controllers\Rider\RiderDispatchController;
-use App\Http\Controllers\Rider\RiderRoadReportController;
 use App\Http\Controllers\Rider\RiderSosController;
 use App\Http\Controllers\Trip\TripChatController;
 use App\Support\RiderDocuments;
@@ -58,17 +57,10 @@ Route::middleware(['auth', 'role:biker'])->prefix('biker')->group(function () {
         Route::post('bookings/{booking}/arrived', [RiderDispatchController::class, 'arrived'])->middleware('throttle:route-20')->name('bookings.arrived');
         Route::post('bookings/{booking}/start', [RiderDispatchController::class, 'start'])->middleware('throttle:route-20')->name('bookings.start');
         Route::post('bookings/{booking}/complete', [RiderDispatchController::class, 'complete'])->middleware('throttle:route-20')->name('bookings.complete');
-        Route::post('bookings/{booking}/rate', [RiderDispatchController::class, 'rate'])->middleware('throttle:route-10')->name('bookings.rate');
 
         // Trip chat with the passenger (same controller as the passenger side; only the assigned rider can open it). Rate limiting is done inside the controller.
         Route::get('bookings/{booking}/chat', [TripChatController::class, 'index'])->name('bookings.chat');
         Route::post('bookings/{booking}/chat', [TripChatController::class, 'store'])->name('bookings.chat.store');
-
-        // MigoWeather Alert (rider side): mark a road as flooded / impassable and answer other riders' reports. New reports are always
-        // "unconfirmed" until staff or enough different riders confirm them (App\Services\Weather\MigoWeatherAlertService).
-        Route::get('road-reports', [RiderRoadReportController::class, 'index'])->middleware('throttle:route-60')->name('road-reports.index');
-        Route::post('road-reports', [RiderRoadReportController::class, 'store'])->name('road-reports.store');
-        Route::post('road-reports/{report}/answer', [RiderRoadReportController::class, 'answer'])->whereNumber('report')->name('road-reports.answer');
 
         // Rider SOS: alerts Support Staff with the trip and location (App\Services\Dispatch\SosService). Only while I have the
         // trip; scoped to my own booking. The passenger is never told. Rate limiting is done inside the controller.

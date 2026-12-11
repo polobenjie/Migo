@@ -17,6 +17,7 @@ class RiderFactory extends Factory
             'full_name' => fake()->name(),
             'email' => fake()->unique()->safeEmail(),
             'phone' => '09'.fake()->numerify('#########'),
+            'birthdate' => fake()->dateTimeBetween('-50 years', '-20 years')->format('Y-m-d'),
             'address' => fake()->address(),
             'license_number' => 'LIC-'.Str::upper(Str::random(8)),
             'license_expiry' => now()->addYear()->toDateString(),

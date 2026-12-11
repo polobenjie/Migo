@@ -1,5 +1,12 @@
-import { router } from '@inertiajs/react';
-import { CircleCheck, Loader2, Phone, Star, TriangleAlert } from 'lucide-react';
+import { Link, router } from '@inertiajs/react';
+import {
+    CircleCheck,
+    Loader2,
+    Phone,
+    Receipt,
+    Star,
+    TriangleAlert,
+} from 'lucide-react';
 import { useCallback, useState } from 'react';
 import CustomerShell from '@/components/customer/customer-shell';
 import LiveRideMap from '@/components/booking/live-ride-map';
@@ -561,13 +568,22 @@ export default function CustomerRide({
                             </button>
                         </div>
                     )}
-                    <button
-                        type="button"
-                        onClick={() => router.visit('/customer/book')}
-                        className={`${btn} border border-m-line text-m-body hover:bg-m-page`}
-                    >
-                        Book another ride
-                    </button>
+                    <div className="flex flex-wrap gap-2">
+                        <Link
+                            href={`/customer/bookings/${bookingId}/receipt`}
+                            className={`${btn} inline-flex items-center gap-2 bg-m-forest text-white hover:bg-m-forest-hover`}
+                        >
+                            <Receipt className="size-4" aria-hidden />
+                            View receipt
+                        </Link>
+                        <button
+                            type="button"
+                            onClick={() => router.visit('/customer/book')}
+                            className={`${btn} border border-m-line text-m-body hover:bg-m-page`}
+                        >
+                            Book another ride
+                        </button>
+                    </div>
                 </section>
             )}
         </CustomerShell>

@@ -23,6 +23,8 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->group(function
         Route::get('bookings', [CustomerBookingController::class, 'index'])->name('customer.bookings');
         Route::post('bookings', [CustomerBookingController::class, 'store'])->middleware('throttle:route-20')->name('customer.bookings.store');
         Route::post('bookings/{booking}/cancel', [CustomerBookingController::class, 'cancel'])->name('customer.bookings.cancel');
+        // Printable / downloadable receipt of a COMPLETED trip of mine (the page offers "Save as PDF").
+        Route::get('bookings/{booking}/receipt', [CustomerBookingController::class, 'receipt'])->middleware('throttle:route-30')->name('customer.bookings.receipt');
 
         // Ride status page (searching -> rider found -> live tracking -> completed). Always scoped to the signed-in customer.
         Route::get('ride/{booking}', [CustomerBookingController::class, 'show'])->name('customer.ride');
@@ -56,6 +58,8 @@ Route::middleware(['auth', 'role:customer'])->prefix('customer')->group(function
     Route::get('profile', [CustomerProfileController::class, 'edit'])->name('customer.profile');
     Route::patch('profile', [CustomerProfileController::class, 'update'])->name('customer.profile.update');
     Route::put('profile/password', [CustomerProfileController::class, 'updatePassword'])->name('customer.profile.password');
+    // First password for a customer who signed up with Google, phone or an email code (the profile page sends PUT here).
+    Route::put('profile/password/set', [CustomerProfileController::class, 'setPassword'])->middleware('throttle:route-6')->name('customer.profile.password.set');
     Route::post('profile/photo', [CustomerProfileController::class, 'updatePhoto'])->middleware('throttle:route-10')->name('customer.profile.photo');
     Route::delete('profile/photo', [CustomerProfileController::class, 'removePhoto'])->middleware('throttle:route-10')->name('customer.profile.photo.remove');
 

@@ -29,6 +29,9 @@ use Illuminate\Support\Str;
  */
 class DispatchService
 {
+    /** Shown when a trip has no road connection (another island, the sea). Used by the fare quote and by createBooking(). */
+    public const UNREACHABLE_MESSAGE = 'Sorry, Migo can only book trips that can be reached by road. That spot is in the water or has no road connection to your pickup (for example, it is on another island). Please pin a place on land that you can drive to.';
+
     private const AVG_SPEED_KMH = 25;      // used for pickup-time estimates until a road-routing API is plugged in
 
     private const ROAD_FACTOR = 1.3;       // straight line -> approximate road distance
@@ -58,6 +61,15 @@ class DispatchService
      */
     public function createBooking(Passenger $passenger, User $user, array $data): Booking
     {
+        // Checked before the transaction so the passenger row is not locked while waiting for the routing service.
+        if (isset($data['destination_lat'], $data['destination_lng'])
+            && app(RouteService::class)->reachable(
+                ['lat' => (float) $data['pickup_lat'], 'lng' => (float) $data['pickup_lng']],
+                ['lat' => (float) $data['destination_lat'], 'lng' => (float) $data['destination_lng']],
+            ) === false) {
+            throw new DispatchException('unreachable', self::UNREACHABLE_MESSAGE);
+        }
+
         return DB::transaction(function () use ($passenger, $user, $data) {
             // Lock the passenger row so two simultaneous taps cannot both pass the duplicate check.
             $p = Passenger::whereKey($passenger->id)->lockForUpdate()->firstOrFail();

@@ -25,6 +25,7 @@ return new class extends Migration
             $t->string('full_name');
             $t->string('email')->unique();
             $t->string('phone', 30);
+            $t->date('birthdate')->nullable();           // asked at registration (18+); age is calculated from it, never stored
             $t->string('address')->nullable();
             $t->string('profile_picture')->nullable();   // live selfie from registration (accreditation record, never changed by the rider)
             $t->string('avatar_path')->nullable();       // photo the rider chooses to show; falls back to profile_picture

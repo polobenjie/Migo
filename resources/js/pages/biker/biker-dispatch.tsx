@@ -7,7 +7,6 @@ import {
     Phone,
     Power,
     Satellite,
-    Star,
     Wallet,
     WifiOff,
     X,
@@ -73,7 +72,7 @@ type Active = {
 type State = {
     today: { trips: number; earnings: number };
     location: { lat: number; lng: number } | null;
-    to_rate: {
+    completed_trip: {
         id: string;
         passenger_name: string | null;
         final_fare: number | null;
@@ -243,7 +242,7 @@ export default function BikerDispatch({ account, notifications }: Props) {
         null,
     );
     const [busy, setBusy] = useState(false);
-    const [stars, setStars] = useState(0);
+    const [dismissedTrip, setDismissedTrip] = useState<string | null>(null);
     const [deadlines, setDeadlines] = useState<Record<number, number>>({});
     const [offline, setOffline] = useState(false);
     const [perm, setPerm] = useState<Perm>('unsupported');
@@ -992,64 +991,37 @@ export default function BikerDispatch({ account, notifications }: Props) {
                     </section>
                 )}
 
-                {state?.to_rate && (
-                    <section
-                        className={`${card} p-5`}
-                        aria-labelledby="rate-passenger"
-                    >
-                        <h2
-                            id="rate-passenger"
-                            className="text-base font-semibold text-[var(--b-ink)]"
+                {state?.completed_trip &&
+                    dismissedTrip !== state.completed_trip.id && (
+                        <section
+                            className={`${card} p-5`}
+                            aria-labelledby="trip-completed"
                         >
-                            Trip completed
-                            {state.to_rate.final_fare != null
-                                ? ` · collect ${peso(state.to_rate.final_fare)}`
-                                : ''}
-                        </h2>
-                        <p className="mt-1 text-sm text-[var(--b-muted)]">
-                            Rate{' '}
-                            {state.to_rate.passenger_name ?? 'the passenger'}
-                        </p>
-                        <div
-                            className="mt-2 flex gap-1"
-                            role="radiogroup"
-                            aria-label="Rating"
-                        >
-                            {[1, 2, 3, 4, 5].map((n) => (
-                                <button
-                                    key={n}
-                                    type="button"
-                                    role="radio"
-                                    aria-checked={stars === n}
-                                    aria-label={`${n} star${n > 1 ? 's' : ''}`}
-                                    onClick={() => setStars(n)}
-                                    className={`rounded ${ring}`}
-                                >
-                                    <Star
-                                        className={`size-8 ${n <= stars ? 'fill-[#F59E0B] text-[#F59E0B]' : 'text-[var(--b-faint)]'}`}
-                                        aria-hidden
-                                    />
-                                </button>
-                            ))}
-                        </div>
-                        <button
-                            type="button"
-                            disabled={busy || !stars}
-                            onClick={async () => {
-                                await act(
-                                    `bookings/${state.to_rate!.id}/rate`,
-                                    {
-                                        rating: stars,
-                                    },
-                                );
-                                setStars(0);
-                            }}
-                            className={`${btn} mt-3 bg-m-forest text-white hover:bg-m-forest-hover ${ring}`}
-                        >
-                            Submit rating
-                        </button>
-                    </section>
-                )}
+                            <h2
+                                id="trip-completed"
+                                className="text-base font-semibold text-[var(--b-ink)]"
+                            >
+                                Trip completed
+                                {state.completed_trip.final_fare != null
+                                    ? ` · collect ${peso(state.completed_trip.final_fare)}`
+                                    : ''}
+                            </h2>
+                            <p className="mt-1 text-sm text-[var(--b-muted)]">
+                                Passenger:{' '}
+                                {state.completed_trip.passenger_name ??
+                                    'the passenger'}
+                            </p>
+                            <button
+                                type="button"
+                                onClick={() =>
+                                    setDismissedTrip(state.completed_trip!.id)
+                                }
+                                className={`${btn} mt-3 bg-m-forest text-white hover:bg-m-forest-hover ${ring}`}
+                            >
+                                Done
+                            </button>
+                        </section>
+                    )}
 
                 {online && !a && (
                     <section aria-live="polite" className="space-y-3">

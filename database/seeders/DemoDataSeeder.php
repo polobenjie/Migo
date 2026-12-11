@@ -204,6 +204,7 @@ class DemoDataSeeder extends Seeder
                 'full_name' => $name,
                 'email' => $email,
                 'phone' => '0917222'.str_pad((string) $i, 4, '0', STR_PAD_LEFT),
+                'birthdate' => now()->subYears(20 + ($i % 20))->subDays(($i * 37) % 300)->toDateString(),
                 'address' => 'Purok '.$i.', Barangay Sample, Davao City',
                 'license_number' => 'N03-26-'.str_pad((string) (100000 + $i), 6, '0', STR_PAD_LEFT),
                 'license_expiry' => now()->addYears(2)->toDateString(),

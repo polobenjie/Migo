@@ -143,8 +143,9 @@ class RiderManagementController extends Controller
             'documents' => $documents,
             'history' => $history,
             'accreditation' => $accreditation->summary($rider),
-            'staff' => AdminProfile::query()->where('status', 'active')->orderBy('full_name')->get(['id', 'full_name', 'role'])
-                ->filter(fn ($p) => $p->user?->canAccessAdminArea('riders'))->values(),
+            'staff' => AdminProfile::query()->where('status', 'active')->orderBy('full_name')->get(['id', 'user_id', 'full_name', 'role'])
+                ->filter(fn ($p) => $p->user?->canAccessAdminArea('riders'))
+                ->map(fn ($p) => ['id' => $p->id, 'full_name' => $p->full_name, 'role' => $p->role])->values(),
             'currentStaffId' => request()->user()->adminProfile?->id,
             'requiredEquipment' => RiderAccreditation::REQUIRED_EQUIPMENT,
             'requiredDocuments' => RiderAccreditation::REQUIRED_DOCUMENTS,

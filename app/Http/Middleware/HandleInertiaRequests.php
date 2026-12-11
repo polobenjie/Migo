@@ -65,6 +65,8 @@ class HandleInertiaRequests extends Middleware
             'bikerVehicle' => fn () => $user?->rider?->vehicle_type?->value,
             'bikerAvatar' => fn () => ($p = $user?->rider?->displayPhotoPath()) ? '/storage/'.ltrim($p, '/') : null,
             'adminNotifications' => fn () => $user?->adminProfile ? $this->adminNotifications($user->adminProfile) : null,
+            // Admin sidebar badges, keyed by the sidebar link: new rider applications still waiting for review.
+            'adminBadges' => fn () => ($a = $user?->adminProfile) ? $this->adminBadges($a) : null,
         ];
     }
 
@@ -105,6 +107,20 @@ class HandleInertiaRequests extends Middleware
             return [
                 'unread' => NotificationController::feed($admin)->where('is_read', false)->count(),
                 'latest' => NotificationController::feed($admin)->select('id', 'title', 'message', 'is_read', 'created_at')->orderByDesc('created_at')->limit(5)->get(),
+            ];
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
+    /** @return array{riders: int}|null */
+    private function adminBadges(AdminProfile $admin): ?array
+    {
+        try {
+            return [
+                'riders' => $admin->hasArea('riders')
+                    ? \App\Models\Rider::where('application_status', 'pending')->count()
+                    : 0,
             ];
         } catch (\Throwable) {
             return null;

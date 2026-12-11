@@ -11,7 +11,9 @@ use App\Support\RiderEmailProof;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Inertia\Response;
 use Throwable;
@@ -50,6 +52,7 @@ class BikerRegistrationController extends Controller
                     'full_name' => $data['full_name'],
                     'email' => $data['email'],
                     'phone' => $data['phone'],
+                    'birthdate' => $data['birthdate'],
                     'address' => $data['address'],
                     'profile_picture' => $photo,
                     'license_number' => $data['license_number'],
@@ -74,11 +77,33 @@ class BikerRegistrationController extends Controller
             throw $e;
         }
 
+        $this->notifyAdmins($data['full_name'], (string) $data['vehicle_type']);
+
         RiderEmailProof::forget($request->session());
 
         return redirect('/login')->with(
             'status',
             'Application submitted. You can sign in now, but you can accept service requests only after an administrator approves your application and you complete face-to-face verification, orientation, motorcycle inspection and final accreditation.',
         );
+    }
+
+    /** Administrator feed (user_id NULL): tells staff a new rider applied. Never blocks the registration if it fails. */
+    private function notifyAdmins(string $fullName, string $vehicleType): void
+    {
+        try {
+            $vehicle = $vehicleType === 'four_wheel' ? 'car' : 'motorcycle';
+
+            DB::table('notifications')->insert([
+                'id' => (string) Str::uuid(),
+                'title' => 'New rider application',
+                'message' => $fullName.' applied to become a '.$vehicle.' rider and is waiting for review.',
+                'notification_type' => 'rider_application_received',
+                'is_read' => false,
+                'created_at' => now(),
+                'data' => json_encode(['url' => '/admin/riders?verification=pending']),
+            ]);
+        } catch (Throwable $e) {
+            Log::warning('Could not notify admins of a new rider application: '.$e->getMessage());
+        }
     }
 }

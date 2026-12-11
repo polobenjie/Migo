@@ -1,5 +1,5 @@
 import { Link, router } from '@inertiajs/react';
-import { ArrowRight, Car, Flag, MapPin } from 'lucide-react';
+import { ArrowRight, Car, Flag, MapPin, Receipt } from 'lucide-react';
 import { useState } from 'react';
 import BookingDetails from '@/components/booking/booking-details';
 import ConfirmDialog from '@/components/shared/confirm-dialog';
@@ -310,6 +310,18 @@ export default function CustomerBookings({ status, bookings }: Props) {
                                                     className={`rounded-md bg-m-forest px-3 py-1.5 text-xs font-medium text-white transition hover:bg-m-forest-hover ${ring}`}
                                                 >
                                                     Track
+                                                </Link>
+                                            )}
+                                            {b.booking_status === 'completed' && (
+                                                <Link
+                                                    href={`/customer/bookings/${b.id}/receipt`}
+                                                    className={`inline-flex items-center gap-1 rounded-md border border-m-line px-3 py-1.5 text-xs font-medium text-m-body transition hover:bg-m-page ${ring}`}
+                                                >
+                                                    <Receipt
+                                                        className="size-3"
+                                                        aria-hidden
+                                                    />
+                                                    Receipt
                                                 </Link>
                                             )}
                                             {b.has_rider && (

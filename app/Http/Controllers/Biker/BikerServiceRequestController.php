@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Biker;
 use App\Enums\BookingStatus;
 use App\Http\Controllers\Controller;
 use App\Models\Booking;
-use App\Models\BookingRating;
 use App\Support\BikerShellData;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -49,10 +48,8 @@ class BikerServiceRequestController extends Controller
                 ->paginate(self::PER_PAGE)
                 ->withQueryString();
 
-            $ratings = BookingRating::query()
-                ->where('rater_type', 'passenger')->where('rated_rider_id', $riderId)
-                ->whereIn('booking_id', collect($page->items())->pluck('id'))
-                ->pluck('rating', 'booking_id');
+            // Per-trip ratings are deliberately NOT sent to riders (they would show which passenger gave which score).
+            // Riders see only their overall average on the dashboard; administrators see the details.
 
             $requests = [
                 'data' => collect($page->items())->map(fn (Booking $b) => [
@@ -64,7 +61,6 @@ class BikerServiceRequestController extends Controller
                     'distance' => $b->estimated_distance,
                     'fare' => $b->final_fare ?? $b->estimated_fare,
                     'passenger' => $b->passenger?->full_name,
-                    'rating' => $ratings[$b->id] ?? null,
                     'date' => ($b->requested_at ?? $b->created_at)?->toIso8601String(),
                 ])->values()->all(),
                 'current_page' => $page->currentPage(),

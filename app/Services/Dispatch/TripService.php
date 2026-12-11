@@ -183,14 +183,6 @@ class TripService
         return $this->saveRating($b, 'passenger', $userId, $b?->rider_id, $stars, $comment);
     }
 
-    /** @return array{ok: bool, code: string, message: string} */
-    public function rateByRider(string $bookingId, Rider $rider, ?int $userId, int $stars, ?string $comment): array
-    {
-        $b = Booking::whereKey($bookingId)->where('rider_id', $rider->id)->first();
-
-        return $this->saveRating($b, 'rider', $userId, null, $stars, $comment);
-    }
-
     private function saveRating(?Booking $b, string $by, ?int $userId, ?string $ratedRiderId, int $stars, ?string $comment): array
     {
         if (! $b || $b->booking_status !== 'completed') {

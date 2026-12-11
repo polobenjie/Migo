@@ -3,8 +3,6 @@
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
-use App\Models\RoadReport;
-use App\Models\SafePickupPoint;
 use App\Models\WeatherAdvisory;
 use App\Services\Weather\MigoWeatherAlertService;
 use Illuminate\Http\RedirectResponse;
@@ -17,8 +15,8 @@ use Inertia\Response;
 
 /**
  * MigoWeather Alert for staff (route middleware "admin.area:weather": Administrator and Operations Admin).
- * Staff post advisories copied from an OFFICIAL source (this is what makes them "verified"), verify or dismiss rider
- * road reports, and keep the list of safer pickup points. Every action is written to the audit log.
+ * Staff post advisories copied from an OFFICIAL source (this is what makes them "verified"). Every action is written
+ * to the audit log.
  */
 class WeatherAlertController extends Controller
 {
@@ -26,11 +24,6 @@ class WeatherAlertController extends Controller
     {
         return Inertia::render('admin/weather-alerts', [
             'advisories' => WeatherAdvisory::query()->inForce()->orderByDesc('starts_at')->get()->map(fn ($a) => $migoWeather->presentAdvisory($a))->values(),
-            'reports' => RoadReport::query()->active()->with('rider:id,full_name')
-                ->withCount(['confirmations as blocked_count' => fn ($c) => $c->where('still_blocked', true)])
-                ->orderByRaw("case status when 'unconfirmed' then 0 else 1 end")->latest()->limit(100)->get()
-                ->map(fn ($r) => $migoWeather->presentReport($r) + ['reporter' => $r->rider?->full_name])->values(),
-            'pickups' => SafePickupPoint::query()->orderBy('name')->get(['id', 'name', 'note', 'latitude', 'longitude', 'is_active']),
             'sources' => WeatherAdvisory::SOURCES,
             'levels' => WeatherAdvisory::LEVELS,
         ]);
@@ -70,50 +63,6 @@ class WeatherAlertController extends Controller
         $this->audit($request, 'weather.advisory_cancelled', $a->title, 'weather_advisory', null);
 
         return back()->with('status', 'Advisory cancelled.');
-    }
-
-    /** Staff confirmed the report themselves (for example by phone with the LGU or by seeing a photo). */
-    public function verifyReport(Request $request, int $report, MigoWeatherAlertService $migoWeather): RedirectResponse
-    {
-        $r = RoadReport::findOrFail($report);
-        $migoWeather->staffVerify($r, $request->user()->adminProfile?->id);
-        $this->audit($request, 'weather.report_verified', ($r->road_name ?: 'Road report #'.$r->id), 'road_report', null);
-
-        return back()->with('status', 'Report verified.');
-    }
-
-    /** dismissed = the report was wrong; cleared = it was real but the road is passable again. */
-    public function closeReport(Request $request, int $report, MigoWeatherAlertService $migoWeather): RedirectResponse
-    {
-        $d = $request->validate(['as' => ['required', Rule::in(['dismissed', 'cleared'])]]);
-        $r = RoadReport::findOrFail($report);
-        $migoWeather->staffClose($r, $d['as']);
-        $this->audit($request, 'weather.report_'.$d['as'], ($r->road_name ?: 'Road report #'.$r->id), 'road_report', null);
-
-        return back()->with('status', 'Report closed.');
-    }
-
-    public function storePickup(Request $request): RedirectResponse
-    {
-        $d = $request->validate([
-            'name' => ['required', 'string', 'max:120'],
-            'note' => ['nullable', 'string', 'max:200'],
-            'latitude' => ['required', 'numeric', 'between:-90,90'],
-            'longitude' => ['required', 'numeric', 'between:-180,180'],
-        ]);
-        SafePickupPoint::create($d + ['is_active' => true]);
-        $this->audit($request, 'weather.pickup_added', $d['name'], 'safe_pickup', null);
-
-        return back()->with('status', 'Safer pickup point added.');
-    }
-
-    public function togglePickup(Request $request, int $pickup): RedirectResponse
-    {
-        $p = SafePickupPoint::findOrFail($pickup);
-        $p->update(['is_active' => ! $p->is_active]);
-        $this->audit($request, 'weather.pickup_toggled', $p->name, 'safe_pickup', null);
-
-        return back();
     }
 
     private function audit(Request $request, string $action, string $description, string $type, ?string $subjectId): void

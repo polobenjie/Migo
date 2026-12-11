@@ -18,7 +18,7 @@ use Throwable;
  */
 class RouteService
 {
-    /** Why the last route() call returned null: no_key, http_<status>, bad_response, exception. */
+    /** Why the last route() call returned null: no_key, no_route (no road connects the points), http_<status>, bad_response, exception. */
     public ?string $error = null;
 
     /**
@@ -59,6 +59,33 @@ class RouteService
     }
 
     /**
+     * Can a vehicle drive from one point to the other? Used before a fare is quoted or a booking is saved, so a trip
+     * across the sea (another island) or to a point with no road is refused.
+     * The route is cached under the same key as the rider's trip route, so checking costs no extra quota later.
+     *
+     * @param  array{lat: float, lng: float}  $from
+     * @param  array{lat: float, lng: float}  $to
+     * @return bool|null true = a road route exists, false = there is no road connection, null = could not be checked (no key, quota, network)
+     */
+    public function reachable(array $from, array $to): ?bool
+    {
+        if (Cache::has($this->noRouteKey($from, $to))) {
+            return false;
+        }
+
+        if ($this->route($from, $to, 3600) !== null) {
+            return true;
+        }
+
+        return $this->error === 'no_route' ? false : null;
+    }
+
+    private function noRouteKey(array $from, array $to): string
+    {
+        return sprintf('route:none:%.3f,%.3f:%.3f,%.3f', $from['lat'], $from['lng'], $to['lat'], $to['lng']);
+    }
+
+    /**
      * @param  array{lat: float, lng: float}  $from
      * @param  array{lat: float, lng: float}  $to
      * @param  int  $ttlSeconds  How long the same from/to pair is reused (about 110 m of rider movement counts as the same pair).
@@ -74,7 +101,7 @@ class RouteService
             return null;
         }
 
-        $cacheKey = sprintf('route:v2:%.3f,%.3f:%.3f,%.3f', $from['lat'], $from['lng'], $to['lat'], $to['lng']);
+        $cacheKey = sprintf('route:v3:%.3f,%.3f:%.3f,%.3f', $from['lat'], $from['lng'], $to['lat'], $to['lng']);
 
         // Cache::remember does not store null, so a failed call is retried on the next request.
         return Cache::remember($cacheKey, $ttlSeconds, function () use ($from, $to, $key) {
@@ -91,9 +118,19 @@ class RouteService
                         'instructions_format' => 'text',
                         'language' => 'en',
                         'units' => 'm',
+                        // ORS treats ferries as roads by default, which made Cebu -> Bohol look "drivable". Migo trips must be on land.
+                        'options' => ['avoid_features' => ['ferries']],
                     ]);
 
                 if (! $res->ok()) {
+                    // ORS error 2009 = no route between the points (e.g. different islands), 2010 = a point is not near any road (e.g. in the sea).
+                    if (in_array((int) $res->json('error.code'), [2009, 2010], true)) {
+                        $this->error = 'no_route';
+                        Cache::put($this->noRouteKey($from, $to), true, 3600);
+
+                        return null;
+                    }
+
                     // Visible in storage/logs/laravel.log: 401/403 = bad key or daily quota, 404 = wrong ORS_BASE_URL, 429 = too many per minute.
                     $this->error = 'http_'.$res->status();
                     Log::warning('ORS directions failed', ['status' => $res->status(), 'body' => mb_substr($res->body(), 0, 300)]);

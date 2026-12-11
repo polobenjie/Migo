@@ -18,6 +18,9 @@ use Throwable;
 
 class BikerDashboardController extends Controller
 {
+    /** A rider's average rating appears only once this many passengers have rated. */
+    private const MIN_RATINGS_SHOWN = 5;
+
     public function __invoke(Request $request): Response
     {
         $user = $request->user();
@@ -89,13 +92,16 @@ class BikerDashboardController extends Controller
             })->all();
 
             $ratings = BookingRating::query()->where('rated_rider_id', $riderId)->where('rater_type', 'passenger');
-            $average = (clone $ratings)->avg('rating');
+            $ratingCount = (clone $ratings)->count();
+            // The average is shown only after enough ratings, so a rider cannot tell which passenger gave a single score.
+            $average = $ratingCount >= self::MIN_RATINGS_SHOWN ? (clone $ratings)->avg('rating') : null;
 
             return [
                 'total_trips' => $done()->count(),
                 'total_earnings' => (float) $done()->sum('final_fare'),
                 'rating' => $average !== null ? round((float) $average, 1) : null,
-                'rating_count' => (clone $ratings)->count(),
+                'rating_count' => $ratingCount,
+                'rating_min' => self::MIN_RATINGS_SHOWN,
                 'week' => [
                     'trips' => $weekRows->count(),
                     'earnings' => (float) $weekRows->sum('final_fare'),

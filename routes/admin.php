@@ -90,16 +90,12 @@ Route::middleware(['auth', EnsureActiveAdmin::class])->prefix('admin')->group(fu
         Route::post('{booking}/retry', [DispatchMonitorController::class, 'retry'])->middleware('throttle:route-20')->name('retry');
     });
 
-    // MigoWeather Alert for staff: post verified advisories, verify / close rider road reports, manage safer pickup points.
+    // MigoWeather Alert for staff: post and cancel verified weather advisories.
     Route::prefix('weather')->middleware('admin.area:weather')->name('admin.weather.')->group(function () {
         Route::get('/', [WeatherAlertController::class, 'index'])->name('index');
         Route::middleware('throttle:route-30')->group(function () {
             Route::post('advisories', [WeatherAlertController::class, 'storeAdvisory'])->name('advisories.store');
             Route::post('advisories/{advisory}/cancel', [WeatherAlertController::class, 'cancelAdvisory'])->whereNumber('advisory')->name('advisories.cancel');
-            Route::post('reports/{report}/verify', [WeatherAlertController::class, 'verifyReport'])->whereNumber('report')->name('reports.verify');
-            Route::post('reports/{report}/close', [WeatherAlertController::class, 'closeReport'])->whereNumber('report')->name('reports.close');
-            Route::post('pickups', [WeatherAlertController::class, 'storePickup'])->name('pickups.store');
-            Route::post('pickups/{pickup}/toggle', [WeatherAlertController::class, 'togglePickup'])->whereNumber('pickup')->name('pickups.toggle');
         });
     });
 

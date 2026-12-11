@@ -34,6 +34,7 @@ type Shared = {
         avatar_url?: string | null;
     } | null;
     dashboardUrl?: string | null;
+    adminBadges?: { riders: number } | null;
     adminNotifications: {
         unread: number;
         latest: {
@@ -169,7 +170,7 @@ export default function AdminLayout({
     children: ReactNode;
 }) {
     const { url, props } = usePage();
-    const { admin, adminNotifications, dashboardUrl } =
+    const { admin, adminNotifications, adminBadges, dashboardUrl } =
         props as unknown as Shared;
     const roleTheme = adminRoleTheme(admin?.role);
     const visibleNav = nav.filter(
@@ -292,7 +293,9 @@ export default function AdminLayout({
                             const badge =
                                 href === '/admin/notifications'
                                     ? (adminNotifications?.unread ?? 0)
-                                    : 0;
+                                    : href === '/admin/riders'
+                                      ? (adminBadges?.riders ?? 0)
+                                      : 0;
 
                             return (
                                 <Link
